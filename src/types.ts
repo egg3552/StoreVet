@@ -24,6 +24,12 @@ export interface ScanSummary {
   totalChecks: number;
 }
 
+export interface ScanOptions {
+  ignore?: string[];
+  ignorePaths?: string[];
+  skipConfig?: boolean;
+}
+
 export interface ScanResult {
   projectPath: string;
   detectedPlatforms: Platform[];
@@ -31,6 +37,8 @@ export interface ScanResult {
   durationMs: number;
   summary: ScanSummary;
   findings: Finding[];
+  ignoredRules?: string[];
+  suppressedFindings?: number;
 }
 
 export interface ScannedFile {

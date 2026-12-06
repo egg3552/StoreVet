@@ -14,10 +14,14 @@ const scanInputSchema = {
     .min(1)
     .describe("Absolute or relative path to the mobile project directory to scan."),
   format: z
-    .enum(["markdown", "json"])
+    .enum(["markdown", "json", "sarif"])
     .optional()
     .default("markdown")
-    .describe("Output format: 'markdown' (default) or 'json'."),
+    .describe("Output format: 'markdown' (default), 'json', or 'sarif'."),
+  ignore: z
+    .array(z.string())
+    .optional()
+    .describe("Optional rule IDs (or wildcard patterns like 'IOS-PLIST-*') to suppress."),
 };
 
 export function createPreflightServer(): McpServer {
@@ -31,7 +35,7 @@ export function createPreflightServer(): McpServer {
     {
       title: "Scan iOS Project for App Store Rejection Traps",
       description:
-        "Audits an iOS (Swift, Obj-C, React Native, Flutter) project for App Store rejection traps: missing/vague Info.plist NS*UsageDescription keys, missing/incomplete PrivacyInfo.xcprivacy for Required Reason APIs, missing ITSAppUsesNonExemptEncryption, StoreKit/IAP without Restore Purchases or external payment links (Guideline 3.1.1), sign-up flows without account deletion (Guideline 5.1.1(v)), and hardcoded localhost URLs, test API keys, or placeholder text (Guideline 2.1).",
+        "Audits an iOS (Swift, Obj-C, React Native, Flutter) project for App Store rejection traps: missing/vague Info.plist NS*UsageDescription keys, missing/incomplete PrivacyInfo.xcprivacy for Required Reason APIs, missing ITSAppUsesNonExemptEncryption, App Transport Security (NSAllowsArbitraryLoads), StoreKit/IAP without Restore Purchases or external payment links (Guideline 3.1.1), third-party social login without Sign in with Apple (Guideline 4.8), sign-up flows without account deletion (Guideline 5.1.1(v)), and hardcoded localhost URLs, test API keys, or placeholder text (Guideline 2.1).",
       inputSchema: scanInputSchema,
       annotations: {
         readOnlyHint: true,
@@ -40,9 +44,13 @@ export function createPreflightServer(): McpServer {
         openWorldHint: false,
       },
     },
-    async ({ projectPath, format }) => {
+    async ({ projectPath, format, ignore }) => {
       try {
-        const result = scanIos(projectPath);
+        const result = scanIos(
+          projectPath,
+          undefined,
+          ignore ? { ignore } : undefined,
+        );
         const text = formatReport(
           result,
           format ?? "markdown",
@@ -75,9 +83,13 @@ export function createPreflightServer(): McpServer {
         openWorldHint: false,
       },
     },
-    async ({ projectPath, format }) => {
+    async ({ projectPath, format, ignore }) => {
       try {
-        const result = scanAndroid(projectPath);
+        const result = scanAndroid(
+          projectPath,
+          undefined,
+          ignore ? { ignore } : undefined,
+        );
         const text = formatReport(
           result,
           format ?? "markdown",
@@ -103,7 +115,7 @@ export function createPreflightServer(): McpServer {
     {
       title: "Run Full App Store & Google Play Preflight Audit",
       description:
-        "Auto-detects iOS, Android, React Native, or Flutter in projectPath, runs all relevant App Store and Google Play checks, and returns a severity-ranked report (BLOCKER, WARNING, PASS) with exact file paths, line numbers, guideline references, and copy-paste fix snippets.",
+        "Auto-detects iOS, Android, React Native, or Flutter in projectPath, runs all relevant App Store and Google Play checks, respects .storevetrc.json suppressions, and returns a severity-ranked report (BLOCKER, WARNING, PASS) in Markdown, JSON, or SARIF 2.1.0.",
       inputSchema: scanInputSchema,
       annotations: {
         readOnlyHint: true,
@@ -112,9 +124,12 @@ export function createPreflightServer(): McpServer {
         openWorldHint: false,
       },
     },
-    async ({ projectPath, format }) => {
+    async ({ projectPath, format, ignore }) => {
       try {
-        const result = preflightReport(projectPath);
+        const result = preflightReport(
+          projectPath,
+          ignore ? { ignore } : undefined,
+        );
         const text = formatReport(result, format ?? "markdown");
         return {
           content: [{ type: "text", text }],

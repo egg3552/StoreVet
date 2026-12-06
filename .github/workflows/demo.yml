@@ -1,12 +1,6 @@
 name: Render Demo GIF
 
 on:
-  push:
-    branches: [main]
-    paths:
-      - "assets/demo.tape"
-      - "tests/fixtures/demo-app/**"
-      - "src/**"
   workflow_dispatch:
 
 permissions:

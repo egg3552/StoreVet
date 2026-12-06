@@ -1,0 +1,9 @@
+{
+  "ignore": [
+    "IOS-IAP-EXTERNAL-LINK",
+    "AND-MANIFEST-SENSITIVE-PERM"
+  ],
+  "ignorePaths": [
+    "src/legacy/**"
+  ]
+}

@@ -41,7 +41,16 @@ describe("scan_ios", () => {
     assert.equal(byId("IOS-ACCOUNT-DELETION-MISSING").length, 1);
     assert.match(byId("IOS-ACCOUNT-DELETION-MISSING")[0]!.guideline, /5\.1\.1\(v\)/);
 
-    // 6. Localhost URL, test API key, and placeholder copy (2.1)
+    // 6. Third-party social login without Sign in with Apple (4.8)
+    assert.equal(byId("IOS-AUTH-SIWA-MISSING").length, 1);
+    assert.equal(byId("IOS-AUTH-SIWA-MISSING")[0]?.severity, "BLOCKER");
+    assert.match(byId("IOS-AUTH-SIWA-MISSING")[0]!.guideline, /4\.8/);
+
+    // 7. App Transport Security globally disabled (NSAllowsArbitraryLoads = true)
+    assert.equal(byId("IOS-PLIST-ATS-ARBITRARY-LOADS").length, 1);
+    assert.equal(byId("IOS-PLIST-ATS-ARBITRARY-LOADS")[0]?.severity, "WARNING");
+
+    // 8. Localhost URL, test API key, and placeholder copy (2.1)
     const localhostHits = byId("DEV-LOCALHOST-001");
     assert.equal(localhostHits.length, 1, "Should flag AppFeatures.swift localhost and ignore Pods/");
     assert.equal(localhostHits[0]?.file, "MyApp/AppFeatures.swift");
@@ -88,6 +97,8 @@ describe("scan_ios", () => {
     assert.ok(ids.has("IOS-IAP-RESTORE-PASS"));
     assert.ok(ids.has("IOS-IAP-EXTERNAL-PASS"));
     assert.ok(ids.has("IOS-ACCOUNT-DELETION-PASS"));
+    assert.ok(ids.has("IOS-AUTH-SIWA-PASS"));
+    assert.ok(ids.has("IOS-PLIST-ATS-PASS"));
     assert.ok(ids.has("DEV-CLEAN-001"));
   });
 });

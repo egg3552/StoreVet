@@ -1,6 +1,7 @@
 import path from "node:path";
-import type { Finding, ScannedFile, ScanResult } from "../types.js";
+import type { Finding, ScanOptions, ScannedFile, ScanResult } from "../types.js";
 import { sortFindings, summarizeFindings } from "../types.js";
+import { applySuppressions, resolveScanOptions } from "../utils/config.js";
 import { detectProject } from "../utils/detect.js";
 import {
   findLineNumber,
@@ -494,11 +495,13 @@ function scanGradle(
 export function scanAndroid(
   projectPath: string,
   preloadedFiles?: ScannedFile[],
+  options?: ScanOptions,
 ): ScanResult {
   const start = Date.now();
   const root = path.resolve(projectPath);
   const files = preloadedFiles ?? loadTextFiles(root);
   const detection = detectProject(root, files);
+  const resolvedOpts = resolveScanOptions(root, options);
   const findings: Finding[] = [];
 
   const manifest = findPrimaryAndroidManifest(files);
@@ -531,7 +534,12 @@ export function scanAndroid(
     });
   }
 
-  const sorted = sortFindings(findings);
+  const { findings: filtered, suppressedCount } = applySuppressions(
+    findings,
+    resolvedOpts.ignore,
+    resolvedOpts.ignorePaths,
+  );
+  const sorted = sortFindings(filtered);
   return {
     projectPath: root,
     detectedPlatforms: detection.platforms,
@@ -539,5 +547,9 @@ export function scanAndroid(
     durationMs: Date.now() - start,
     summary: summarizeFindings(sorted),
     findings: sorted,
+    ...(resolvedOpts.ignore.length > 0
+      ? { ignoredRules: resolvedOpts.ignore }
+      : {}),
+    ...(suppressedCount > 0 ? { suppressedFindings: suppressedCount } : {}),
   };
 }

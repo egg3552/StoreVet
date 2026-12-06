@@ -25,6 +25,8 @@ final class CleanApp {
 
     func register(email: String, password: String) {
         createUserWithEmailAndPassword(email: email, password: password)
+        _ = GIDSignIn.sharedInstance
+        _ = ASAuthorizationAppleIDProvider()
     }
 
     func deleteAccount() async {

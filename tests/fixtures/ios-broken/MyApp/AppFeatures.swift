@@ -38,6 +38,7 @@ final class AppFeatures {
 
     func registerUser(email: String, password: String) {
         createUserWithEmailAndPassword(email: email, password: password)
+        GIDSignIn.sharedInstance.signIn()
     }
 
     private func createUserWithEmailAndPassword(email: String, password: String) {}

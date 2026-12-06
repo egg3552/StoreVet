@@ -4,7 +4,12 @@ import path from "node:path";
 import { describe, it } from "node:test";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
-import { formatReport, preflightReport } from "../src/report.js";
+import {
+  formatReport,
+  formatReportSarif,
+  formatReportTerminal,
+  preflightReport,
+} from "../src/report.js";
 import { createPreflightServer } from "../src/server.js";
 
 const FIXTURES = path.resolve(process.cwd(), "tests", "fixtures");
@@ -63,6 +68,58 @@ describe("preflight_report cross-platform auto-detection", () => {
       "IOS-PLIST-CAMERA-MISSING",
     ]);
     assert.equal(result.summary.warnings, 0);
+  });
+
+  it("respects .storevetrc.json rule and path suppressions", () => {
+    const result = preflightReport(path.join(FIXTURES, "suppressed-app"));
+    assert.equal(result.summary.blockers, 0, JSON.stringify(result.findings, null, 2));
+    assert.equal(result.summary.warnings, 0, JSON.stringify(result.findings, null, 2));
+    assert.equal(result.suppressedFindings, 3);
+    assert.deepEqual(result.ignoredRules, [
+      "IOS-IAP-EXTERNAL-LINK",
+      "AND-MANIFEST-SENSITIVE-PERM",
+    ]);
+  });
+
+  it("supports wildcard rule suppression, SARIF 2.1.0, and ANSI terminal formatting", () => {
+    const raw = preflightReport(path.join(FIXTURES, "demo-app"));
+    const suppressed = preflightReport(path.join(FIXTURES, "demo-app"), {
+      ignore: ["IOS-*", "AND-GRADLE-TARGETSDK-OUTDATED"],
+    });
+    assert.equal(suppressed.summary.blockers, 0);
+    assert.equal(suppressed.suppressedFindings, 3);
+
+    const sarif = JSON.parse(formatReportSarif(raw)) as {
+      version: string;
+      runs: Array<{
+        tool: { driver: { name: string; rules: Array<{ id: string }> } };
+        results: Array<{
+          ruleId: string;
+          level: string;
+          locations: Array<{
+            physicalLocation: {
+              artifactLocation: { uri: string };
+              region?: { startLine: number };
+            };
+          }>;
+        }>;
+      }>;
+    };
+    assert.equal(sarif.version, "2.1.0");
+    assert.equal(sarif.runs[0]?.tool.driver.name, "storevet");
+    assert.equal(sarif.runs[0]?.results.length, 3);
+    assert.ok(sarif.runs[0]!.results.every((r) => r.level === "error"));
+    assert.ok(
+      sarif.runs[0]!.results.some(
+        (r) =>
+          r.ruleId === "AND-GRADLE-TARGETSDK-OUTDATED" &&
+          r.locations[0]?.physicalLocation.region?.startLine === 10,
+      ),
+    );
+
+    const ansi = formatReportTerminal(raw);
+    assert.match(ansi, /\x1b\[/);
+    assert.match(ansi, /AND-GRADLE-TARGETSDK-OUTDATED/);
   });
 });
 
@@ -126,6 +183,22 @@ describe("MCP server integration", () => {
       const fullContent = fullRes.content as Array<{ type: string; text: string }>;
       assert.match(fullContent[0]!.text, /App Store & Google Play Preflight Report/);
       assert.match(fullContent[0]!.text, /AND-GRADLE-TARGETSDK-OUTDATED/);
+
+      const sarifRes = await client.callTool({
+        name: "preflight_report",
+        arguments: {
+          projectPath: path.join(FIXTURES, "demo-app"),
+          format: "sarif",
+          ignore: ["IOS-IAP-RESTORE-MISSING"],
+        },
+      });
+      const sarifContent = sarifRes.content as Array<{ type: string; text: string }>;
+      const sarifJson = JSON.parse(sarifContent[0]!.text) as {
+        version: string;
+        runs: Array<{ results: Array<{ ruleId: string }> }>;
+      };
+      assert.equal(sarifJson.version, "2.1.0");
+      assert.equal(sarifJson.runs[0]?.results.length, 2);
     } finally {
       await client.close();
       await server.close();
@@ -134,7 +207,7 @@ describe("MCP server integration", () => {
 });
 
 describe("CLI fallback", () => {
-  it("exits 0 on clean project and exits 1 on project with blockers", () => {
+  it("exits 0 on clean project, supports --ignore/--sarif/--color, and exits 1 on blockers", () => {
     const cleanOutput = execFileSync(
       process.execPath,
       [CLI_PATH, path.join(FIXTURES, "ios-clean"), "--json"],
@@ -142,6 +215,33 @@ describe("CLI fallback", () => {
     );
     const parsedClean = JSON.parse(cleanOutput) as { summary: { blockers: number } };
     assert.equal(parsedClean.summary.blockers, 0);
+
+    // Ignoring all 3 blockers in demo-app allows CLI to exit 0
+    const ignoredSarif = execFileSync(
+      process.execPath,
+      [
+        CLI_PATH,
+        path.join(FIXTURES, "demo-app"),
+        "--sarif",
+        "--ignore",
+        "IOS-*,AND-GRADLE-TARGETSDK-OUTDATED",
+      ],
+      { encoding: "utf8" },
+    );
+    const parsedSarif = JSON.parse(ignoredSarif) as {
+      version: string;
+      runs: Array<{ results: unknown[] }>;
+    };
+    assert.equal(parsedSarif.version, "2.1.0");
+    assert.equal(parsedSarif.runs[0]?.results.length, 0);
+
+    // Forced ANSI color output
+    const colored = execFileSync(
+      process.execPath,
+      [CLI_PATH, path.join(FIXTURES, "ios-clean"), "--color"],
+      { encoding: "utf8" },
+    );
+    assert.match(colored, /\x1b\[/);
 
     let failedWithExit1 = false;
     try {

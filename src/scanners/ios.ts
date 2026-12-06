@@ -1,6 +1,7 @@
 import path from "node:path";
-import type { Finding, ScannedFile, ScanResult } from "../types.js";
+import type { Finding, ScanOptions, ScannedFile, ScanResult } from "../types.js";
 import { sortFindings, summarizeFindings } from "../types.js";
+import { applySuppressions, resolveScanOptions } from "../utils/config.js";
 import { detectProject } from "../utils/detect.js";
 import {
   findLineNumber,
@@ -234,6 +235,29 @@ const ACCOUNT_DELETION_PATTERNS: RegExp[] = [
   /\buser\??\.delete\s*\(/,
 ];
 
+const SOCIAL_LOGIN_PATTERNS: RegExp[] = [
+  /\bGIDSignIn\b/,
+  /\bGoogleSignIn\b/,
+  /@react-native-google-signin\/google-signin/,
+  /\bgoogle_sign_in\b/,
+  /\bFBSDKLoginKit\b/,
+  /\breact-native-fbsdk(?:-next)?\b/,
+  /\bflutter_facebook_auth\b/,
+  /\bexpo-auth-session\/providers\/(?:google|facebook)\b/,
+  /\bOAuthProvider\s*\(\s*["'](?:google\.com|facebook\.com|github\.com)["']\s*\)/,
+  /\bsignInWith(?:Google|Facebook)\s*\(/i,
+];
+
+const SIGN_IN_WITH_APPLE_PATTERNS: RegExp[] = [
+  /\bASAuthorizationAppleIDProvider\b/,
+  /\bSignInWithAppleButton\b/,
+  /\bexpo-apple-authentication\b/,
+  /@invertase\/react-native-apple-authentication/,
+  /\bsign_in_with_apple\b/,
+  /\bsignInWithApple\b/i,
+  /\bOAuthProvider\s*\(\s*["']apple\.com["']\s*\)/,
+];
+
 const VAGUE_USAGE_PATTERNS: RegExp[] = [
   /^(?:todo|tbd|placeholder|test|testing|temp|xxx|n\/a|none|description|lorem\s+ipsum)$/i,
   /^(?:needs?|requires?|uses?|for|allow|access)?\s*(?:the\s+)?(?:camera|microphone|mic|photos?|photo\s+library|location|tracking)\s*(?:access|permission|usage)?\.?$/i,
@@ -377,11 +401,13 @@ function findFirstMatch(
 export function scanIos(
   projectPath: string,
   preloadedFiles?: ScannedFile[],
+  options?: ScanOptions,
 ): ScanResult {
   const start = Date.now();
   const root = path.resolve(projectPath);
   const files = preloadedFiles ?? loadTextFiles(root);
   const detection = detectProject(root, files);
+  const resolvedOpts = resolveScanOptions(root, options);
   const findings: Finding[] = [];
 
   const sourceFiles = getIosRelevantSourceFiles(files).map((file) => ({
@@ -734,7 +760,85 @@ export function scanIos(
   }
 
   // ---------------------------------------------------------------------------
-  // 6. Hardcoded localhost, test API keys, placeholder text (Guideline 2.1)
+  // 6. Third-Party Social Login without Sign in with Apple (Guideline 4.8)
+  // ---------------------------------------------------------------------------
+  const socialHit = findFirstMatch(sourceFiles, SOCIAL_LOGIN_PATTERNS);
+  if (socialHit) {
+    const appleAuthHit = findFirstMatch(
+      sourceFiles,
+      SIGN_IN_WITH_APPLE_PATTERNS,
+    );
+    if (!appleAuthHit) {
+      findings.push({
+        id: "IOS-AUTH-SIWA-MISSING",
+        platform: "ios",
+        severity: "BLOCKER",
+        title: "Third-party social login detected without Sign in with Apple",
+        message: `Third-party social login detected in ${socialHit.file}:${socialHit.line}, but no Sign in with Apple implementation was found. Apps offering Google, Facebook, or other third-party sign-in must also offer Sign in with Apple as an equivalent option.`,
+        guideline: "Apple App Store Review Guideline 4.8 (Login Services)",
+        file: socialHit.file,
+        line: socialHit.line,
+        evidence: socialHit.evidence,
+        fix: `Add Sign in with Apple (ASAuthorizationAppleIDProvider on Swift, expo-apple-authentication / @invertase/react-native-apple-authentication on RN, or sign_in_with_apple on Flutter) alongside your social login buttons.`,
+      });
+    } else {
+      findings.push({
+        id: "IOS-AUTH-SIWA-PASS",
+        platform: "ios",
+        severity: "PASS",
+        title: "Sign in with Apple present alongside third-party social login",
+        message: `Detected Sign in with Apple in ${appleAuthHit.file}:${appleAuthHit.line}.`,
+        guideline: "Apple App Store Review Guideline 4.8 (Login Services)",
+        file: appleAuthHit.file,
+        line: appleAuthHit.line,
+        fix: "No action required.",
+      });
+    }
+  }
+
+  // ---------------------------------------------------------------------------
+  // 7. App Transport Security: NSAllowsArbitraryLoads = true
+  // ---------------------------------------------------------------------------
+  const atsEntry = getPlistValue("NSAllowsArbitraryLoads");
+  const expoAts =
+    expoConfig &&
+    typeof expoConfig.infoPlist.NSAppTransportSecurity === "object" &&
+    expoConfig.infoPlist.NSAppTransportSecurity !== null
+      ? (expoConfig.infoPlist.NSAppTransportSecurity as Record<string, unknown>)
+          .NSAllowsArbitraryLoads === true
+      : false;
+
+  if (
+    (atsEntry.exists && atsEntry.value.toLowerCase() === "true") ||
+    expoAts
+  ) {
+    findings.push({
+      id: "IOS-PLIST-ATS-ARBITRARY-LOADS",
+      platform: "ios",
+      severity: "WARNING",
+      title: "App Transport Security disabled globally (NSAllowsArbitraryLoads = true)",
+      message: `NSAllowsArbitraryLoads is set to true in ${atsEntry.file}. Disabling ATS globally permits insecure HTTP connections and requires justification during App Review.`,
+      guideline: "Apple App Transport Security / Security Policy",
+      file: atsEntry.file,
+      line: atsEntry.line,
+      evidence: "<key>NSAllowsArbitraryLoads</key><true/>",
+      fix: `Remove NSAllowsArbitraryLoads (or set to <false/>) and use HTTPS. If a legacy domain requires HTTP, scope an exception under NSExceptionDomains:\n\`\`\`xml\n<key>NSAppTransportSecurity</key>\n<dict>\n  <key>NSAllowsArbitraryLoads</key>\n  <false/>\n</dict>\n\`\`\``,
+    });
+  } else if (infoPlistFile || expoConfig) {
+    findings.push({
+      id: "IOS-PLIST-ATS-PASS",
+      platform: "ios",
+      severity: "PASS",
+      title: "App Transport Security is not globally disabled",
+      message: `Verified ${plistLocationLabel} does not set NSAllowsArbitraryLoads to true.`,
+      guideline: "Apple App Transport Security / Security Policy",
+      file: infoPlistFile?.relPath ?? expoConfig?.file,
+      fix: "No action required.",
+    });
+  }
+
+  // ---------------------------------------------------------------------------
+  // 8. Hardcoded localhost, test API keys, placeholder text (Guideline 2.1)
   // ---------------------------------------------------------------------------
   const iosDevFiles = files.filter((f) => {
     const lower = f.relPath.toLowerCase();
@@ -748,7 +852,12 @@ export function scanIos(
     ),
   );
 
-  const sorted = sortFindings(findings);
+  const { findings: filtered, suppressedCount } = applySuppressions(
+    findings,
+    resolvedOpts.ignore,
+    resolvedOpts.ignorePaths,
+  );
+  const sorted = sortFindings(filtered);
   return {
     projectPath: root,
     detectedPlatforms: detection.platforms,
@@ -756,5 +865,9 @@ export function scanIos(
     durationMs: Date.now() - start,
     summary: summarizeFindings(sorted),
     findings: sorted,
+    ...(resolvedOpts.ignore.length > 0
+      ? { ignoredRules: resolvedOpts.ignore }
+      : {}),
+    ...(suppressedCount > 0 ? { suppressedFindings: suppressedCount } : {}),
   };
 }
