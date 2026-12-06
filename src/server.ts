@@ -6,7 +6,7 @@ import { scanAndroid } from "./scanners/android.js";
 import { scanIos } from "./scanners/ios.js";
 
 export const SERVER_NAME = "storevet";
-export const SERVER_VERSION = "1.0.0";
+export const SERVER_VERSION = "1.0.1";
 
 const scanInputSchema = {
   projectPath: z

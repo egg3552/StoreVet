@@ -1,6 +1,6 @@
 {
   "name": "storevet",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Local Agent Skill, MCP server, and CLI that audits iOS (Swift, React Native, Flutter) and Android projects for App Store and Google Play rejection traps before submission.",
   "type": "module",
   "license": "MIT",

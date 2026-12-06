@@ -302,7 +302,7 @@ export function formatReportSarif(result: ScanResult): string {
         tool: {
           driver: {
             name: "storevet",
-            version: "1.0.0",
+            version: "1.0.1",
             informationUri: "https://github.com/egg3552/StoreVet",
             rules: [...ruleMap.values()],
           },
