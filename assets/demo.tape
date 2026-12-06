@@ -33,4 +33,4 @@ Sleep 1.5s
 Type "echo \"Exit code: $?\""
 Enter
 
-Sleep 5s
+Sleep 4.5s
