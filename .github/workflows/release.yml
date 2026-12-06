@@ -12,7 +12,7 @@ permissions:
 
 jobs:
   publish:
-    name: Build, Test, and Publish to npm
+    name: Build, Test, and Publish to npm (OIDC)
     runs-on: ubuntu-latest
 
     steps:
@@ -22,8 +22,7 @@ jobs:
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: 22
-          registry-url: "https://registry.npmjs.org"
+          node-version: 24
 
       - name: Install dependencies
         run: npm ci
@@ -34,7 +33,5 @@ jobs:
           npm run typecheck
           npm test
 
-      - name: Publish package with npm provenance
+      - name: Publish package via npm Trusted Publishing (OIDC)
         run: npm publish --provenance --access public
-        env:
-          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}

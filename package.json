@@ -27,10 +27,10 @@
     "linter"
   ],
   "bin": {
-    "storevet": "./dist/cli.js",
-    "storevet-mcp": "./dist/mcp.js",
-    "appstore-preflight": "./dist/cli.js",
-    "appstore-preflight-mcp": "./dist/mcp.js"
+    "storevet": "dist/cli.js",
+    "storevet-mcp": "dist/mcp.js",
+    "appstore-preflight": "dist/cli.js",
+    "appstore-preflight-mcp": "dist/mcp.js"
   },
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",
