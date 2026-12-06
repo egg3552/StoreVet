@@ -1,0 +1,44 @@
+name: Render Demo GIF
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "assets/demo.tape"
+      - "tests/fixtures/demo-app/**"
+      - "src/**"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  render-demo:
+    name: Render assets/demo.gif with Charm VHS
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Build StoreVet CLI
+        run: |
+          npm ci
+          npm run build
+          npm link
+
+      - name: Render demo GIF via Charm VHS
+        uses: charmbracelet/vhs-action@v2
+        with:
+          path: "assets/demo.tape"
+
+      - name: Commit updated assets/demo.gif
+        uses: stefanzweifel/git-auto-commit-action@v5
+        with:
+          commit_message: "chore: render assets/demo.gif via VHS"
+          file_pattern: "assets/demo.gif"

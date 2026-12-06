@@ -1,0 +1,53 @@
+name: StoreVet Preflight
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      path:
+        description: "Project directory to scan"
+        required: false
+        default: "."
+
+permissions:
+  contents: read
+
+jobs:
+  storevet:
+    name: App Store & Google Play Preflight
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Build and test StoreVet (when running in StoreVet repo)
+        if: hashFiles('src/cli.ts') != ''
+        run: |
+          npm ci
+          npm run build
+          npm test
+
+      - name: Run StoreVet preflight audit (fails on BLOCKER issues)
+        id: preflight
+        shell: bash
+        run: |
+          set -o pipefail
+          TARGET="${{ inputs.path || '.' }}"
+          if [ -f "dist/cli.js" ]; then
+            node dist/cli.js "$TARGET" | tee storevet-report.md
+          else
+            npx -y storevet "$TARGET" | tee storevet-report.md
+          fi
+
+      - name: Publish report to GitHub Job Summary
+        if: always() && hashFiles('storevet-report.md') != ''
+        shell: bash
+        run: cat storevet-report.md >> "$GITHUB_STEP_SUMMARY"

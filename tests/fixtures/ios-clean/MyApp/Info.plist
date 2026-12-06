@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <key>CFBundleName</key>
+  <string>CleanShop</string>
+  <key>ITSAppUsesNonExemptEncryption</key>
+  <false/>
+  <key>NSCameraUsageDescription</key>
+  <string>Allow camera access so you can scan barcodes and capture receipt photos for expense tracking.</string>
+  <key>NSPhotoLibraryUsageDescription</key>
+  <string>Allow photo library access so you can attach saved receipts to your monthly reports.</string>
+  <key>NSLocationWhenInUseUsageDescription</key>
+  <string>Allow location access while using the app to display nearby pickup lockers and delivery estimates.</string>
+</dict>
+</plist>

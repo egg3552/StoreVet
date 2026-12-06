@@ -1,0 +1,60 @@
+{
+  "name": "storevet",
+  "version": "1.0.0",
+  "description": "Local Agent Skill, MCP server, and CLI that audits iOS (Swift, React Native, Flutter) and Android projects for App Store and Google Play rejection traps before submission.",
+  "type": "module",
+  "license": "MIT",
+  "keywords": [
+    "storevet",
+    "app-store",
+    "google-play",
+    "ios",
+    "android",
+    "react-native",
+    "flutter",
+    "mcp",
+    "agent-skill",
+    "preflight",
+    "linter"
+  ],
+  "bin": {
+    "storevet": "./dist/cli.js",
+    "storevet-mcp": "./dist/mcp.js",
+    "appstore-preflight": "./dist/cli.js",
+    "appstore-preflight-mcp": "./dist/mcp.js"
+  },
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist",
+    "SKILL.md",
+    "references",
+    "README.md",
+    "LICENSE"
+  ],
+  "engines": {
+    "node": ">=20.0.0"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "prepare": "npm run build",
+    "typecheck": "tsc -p tsconfig.test.json --noEmit",
+    "test": "npm run build && tsc -p tsconfig.test.json && node --test dist-test/tests/*.test.js",
+    "start:mcp": "node dist/mcp.js",
+    "scan": "node dist/cli.js"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.12.1",
+    "zod": "^3.25.0"
+  },
+  "devDependencies": {
+    "@types/node": "^22.15.0",
+    "typescript": "^5.8.3"
+  }
+}
