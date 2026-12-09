@@ -276,3 +276,13 @@ npm test
 ## License
 
 MIT
+
+---
+
+## Built & Maintained By
+
+Built by [Matthew Alden](https://maportfolio.dev/) at [M.A. Studio](https://maportfolio.dev/) — UK custom web, iOS, and Android app development.
+
+- [StoreVet Case Study](https://maportfolio.dev/work/storevet/)
+- [Free Browser App Store & Google Play Rejection Risk Checker](https://maportfolio.dev/tools/app-store-rejection-checker/)
+- [Interactive App Store & Google Play Launch Tracker](https://maportfolio.dev/tools/app-launch-checklist/)

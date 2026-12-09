@@ -4,8 +4,8 @@
   "description": "Local Agent Skill, MCP server, and CLI that audits iOS (Swift, React Native, Flutter) and Android projects for App Store and Google Play rejection traps before submission.",
   "type": "module",
   "license": "MIT",
-  "author": "egg3552",
-  "homepage": "https://github.com/egg3552/StoreVet#readme",
+  "author": "Matthew Alden (M.A. Studio)",
+  "homepage": "https://maportfolio.dev/work/storevet/",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/egg3552/StoreVet.git"
